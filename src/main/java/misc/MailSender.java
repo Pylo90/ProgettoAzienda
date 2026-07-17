@@ -23,7 +23,11 @@ public class MailSender {
     public static void sendMail(String to, String subject, String text) {
 
         // Recipient's email ID needs to be mentioned.
-        String from = "noreply.akkikushi@gmail.com";
+        String from = System.getenv("MAIL_USER");
+        if (from == null) {
+            System.err.println("MAIL_USER environment variable is not set.");
+            from = "noreply@example.com"; // Fallback
+        }
 
         // Assuming you are sending email from through gmails smtp
         String host = "smtp.gmail.com";
@@ -43,7 +47,12 @@ public class MailSender {
 
             @Override
             protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication("noreply.akkikushi@gmail.com", "lvpunrzehsiflslo");
+                String user = System.getenv("MAIL_USER");
+                String password = System.getenv("MAIL_PASSWORD");
+                if (user == null || password == null) {
+                    System.err.println("MAIL_USER or MAIL_PASSWORD environment variables are not set.");
+                }
+                return new PasswordAuthentication(user, password);
             }
 
         });
