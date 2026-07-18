@@ -65,6 +65,17 @@ public class DBMSBoundary {
         }
     }
     
+    /*      METODO DA ESEGUIRE PER PREPARED STATEMENTS      */
+    public static PreparedStatement prepareStatement(String query) {
+        try {
+            Connection con = DBMSBoundary.getConnection();
+            return con.prepareStatement(query);
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+            return null;
+        }
+    }
+
     public static void updatePropic(String matricola, FileInputStream image) {
         ResultSet rs = getQuery("SELECT COUNT(matricola) FROM Impiegato WHERE matricola = " + matricola);
         try {

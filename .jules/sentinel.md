@@ -1,0 +1,4 @@
+## 2026-07-18 - Parameterized Queries Helper Method Added
+**Vulnerability:** A SQL Injection vulnerability was present in `controller/Autenticazione/LoginControl.java` due to query building using un-sanitized variables (`email` and `mat`) directly into the `SELECT` string for the authentication endpoint.
+**Learning:** The database model `DBMSBoundary.java` did not previously expose an easy way to write safe, parameterized queries (only exposing string based `executeQuery` wrapper methods like `getQuery`), which encouraged the use of insecure string concatenation across the app.
+**Prevention:** Added `prepareStatement(String query)` helper to `DBMSBoundary.java` so that it returns `java.sql.PreparedStatement` to safely support query parameter binding going forward and to allow developers to correctly pass data to SQL statements securely.
