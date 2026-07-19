@@ -40,7 +40,16 @@ public class LoginControl {
         String mat = matricola;
         String psw = password;
 
-        imp = DBMSBoundary.getQuery("SELECT COUNT(matricola), psw, nome, cognome, matricola, email, tel, propic, livello FROM Impiegato WHERE matricola = '" + mat + "' AND email = '" + email + "'");
+        try {
+            java.sql.PreparedStatement ps = DBMSBoundary.getConnection().prepareStatement("SELECT COUNT(matricola), psw, nome, cognome, matricola, email, tel, propic, livello FROM Impiegato WHERE matricola = ? AND email = ?");
+            ps.setString(1, mat);
+            ps.setString(2, email);
+            imp = ps.executeQuery();
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+            wrongData();
+            return;
+        }
 
         try {
             imp.next();
