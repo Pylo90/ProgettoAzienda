@@ -1,6 +1,8 @@
 package controller.Autenticazione;
 
 import java.awt.Image;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Enumeration;
@@ -40,9 +42,15 @@ public class LoginControl {
         String mat = matricola;
         String psw = password;
 
-        imp = DBMSBoundary.getQuery("SELECT COUNT(matricola), psw, nome, cognome, matricola, email, tel, propic, livello FROM Impiegato WHERE matricola = '" + mat + "' AND email = '" + email + "'");
-
         try {
+            // SECURITY FIX: Using PreparedStatement to prevent SQL injection in login
+            Connection conn = DBMSBoundary.getConnection();
+            String sql = "SELECT COUNT(matricola), psw, nome, cognome, matricola, email, tel, propic, livello FROM Impiegato WHERE matricola = ? AND email = ?";
+            PreparedStatement pstmt = conn.prepareStatement(sql);
+            pstmt.setString(1, mat);
+            pstmt.setString(2, email);
+            imp = pstmt.executeQuery();
+
             imp.next();
             if (imp.getInt(1) == 0) {
                 wrongData();

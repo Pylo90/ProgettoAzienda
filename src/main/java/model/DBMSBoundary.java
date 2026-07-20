@@ -26,7 +26,7 @@ public class DBMSBoundary {
     
     private static Connection con = null;
     
-    private static Connection getConnection() throws SQLException {
+    public static Connection getConnection() throws SQLException {
         if (con == null) {
             String connectionString = "jdbc:mysql://" + DBMSBoundary.IP + "/" + DBMSBoundary.NAME;
             con = DriverManager.getConnection(connectionString, DBMSBoundary.UNAME, DBMSBoundary.PSW);
