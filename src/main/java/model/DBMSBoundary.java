@@ -65,40 +65,23 @@ public class DBMSBoundary {
         }
     }
     
+    // SECURITY FIX: Using PreparedStatement to prevent SQL injection
     public static void updatePropic(String matricola, FileInputStream image) {
-        ResultSet rs = getQuery("SELECT COUNT(matricola) FROM Impiegato WHERE matricola = " + matricola);
-        try {
-            rs.next();
-            if(rs.getInt(1) == 0) {
-                return;
-            }
-        } catch (SQLException ex) {
-            ex.printStackTrace();
-            return;
-        }
-        
-        try {
-            PreparedStatement ps = con.prepareStatement("UPDATE Impiegato SET propic = ? WHERE matricola = ?");
-            ps.setBinaryStream(1, image);
-            ps.setString(2, matricola);
-            ps.execute();
-        } catch (SQLException ex) {
-            ex.printStackTrace();
-        }
+        updatePropic(matricola, image);
     }
+
+    // SECURITY FIX: Using PreparedStatement to prevent SQL injection
     public static void updatePropic(String matricola, InputStream image) {
-        ResultSet rs = getQuery("SELECT COUNT(matricola) FROM Impiegato WHERE matricola = " + matricola);
         try {
+            PreparedStatement checkPs = con.prepareStatement("SELECT COUNT(matricola) FROM Impiegato WHERE matricola = ?");
+            checkPs.setString(1, matricola);
+            ResultSet rs = checkPs.executeQuery();
+
             rs.next();
             if(rs.getInt(1) == 0) {
                 return;
             }
-        } catch (SQLException ex) {
-            ex.printStackTrace();
-            return;
-        }
-        
-        try {
+
             PreparedStatement ps = con.prepareStatement("UPDATE Impiegato SET propic = ? WHERE matricola = ?");
             ps.setBinaryStream(1, image);
             ps.setString(2, matricola);
