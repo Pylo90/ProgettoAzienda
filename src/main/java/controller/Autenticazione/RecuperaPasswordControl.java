@@ -1,5 +1,7 @@
 package controller.Autenticazione;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Enumeration;
@@ -42,21 +44,43 @@ public class RecuperaPasswordControl {
 
     public void submitForm(String nome, String cognome, String pin, String matricola) {
 
-        ResultSet rs = DBMSBoundary.getQuery("SELECT COUNT(*) FROM impiegato WHERE nome = '" + nome + "' AND cognome = '" + cognome + "' AND matricola = '" + matricola
-                + "' AND pin = '" + pin + "'");
         try {
-            rs.next();
-            if (rs.getInt(1) == 0) {
-                MostraErrore("Credenziali errate");
-            } else {
-                String psw = generatePlainPassword(12);
-                String hash = hashPassword(psw);
-                rs = DBMSBoundary.getQuery("SELECT email FROM impiegato WHERE matricola = '" + matricola + "'");
-                rs.next();
-                DBMSBoundary.updateQuery("UPDATE impiegato SET psw = '" + hash + "' WHERE matricola = '" + matricola + "'");
-                MailSender.sendMail(rs.getString(1), "Recupero password", "Nuova password: " + psw);
-                MostraNotifica("Nuova password inviata");
+            Connection conn = DBMSBoundary.getConnection();
+            String query1 = "SELECT COUNT(*) FROM impiegato WHERE nome = ? AND cognome = ? AND matricola = ? AND pin = ?";
+            try (PreparedStatement pstmt = conn.prepareStatement(query1)) {
+                pstmt.setString(1, nome);
+                pstmt.setString(2, cognome);
+                pstmt.setString(3, matricola);
+                pstmt.setString(4, pin);
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    rs.next();
+                    if (rs.getInt(1) == 0) {
+                        MostraErrore("Credenziali errate");
+                    } else {
+                        String psw = generatePlainPassword(12);
+                        String hash = hashPassword(psw);
 
+                        String query2 = "SELECT email FROM impiegato WHERE matricola = ?";
+                        try (PreparedStatement pstmt2 = conn.prepareStatement(query2)) {
+                            pstmt2.setString(1, matricola);
+                            try (ResultSet rs2 = pstmt2.executeQuery()) {
+                                rs2.next();
+                                String email = rs2.getString(1);
+
+                                String updateQuery = "UPDATE impiegato SET psw = ? WHERE matricola = ?";
+                                try (PreparedStatement pstmt3 = conn.prepareStatement(updateQuery)) {
+                                    pstmt3.setString(1, hash);
+                                    pstmt3.setString(2, matricola);
+                                    pstmt3.executeUpdate();
+                                }
+
+                                // SECURITY FIX: Mail is now sent using email from PreparedStatement.
+                                MailSender.sendMail(email, "Recupero password", "Nuova password: " + psw);
+                                MostraNotifica("Nuova password inviata");
+                            }
+                        }
+                    }
+                }
             }
         } catch (SQLException ex) {
             Logger.getLogger(RecuperaPasswordControl.class.getName()).log(Level.SEVERE, null, ex);

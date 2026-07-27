@@ -1,4 +1,4 @@
-## 2026-07-20 - Legacy SQL method using raw string concatenation
-**Vulnerability:** A SQL Injection vulnerability was present in the authentication login endpoint `LoginControl.dataSubmit` due to the use of a legacy `getQuery` method taking raw string concatenated SQL queries (`"SELECT COUNT(matricola), psw, nome, cognome, matricola, email, tel, propic, livello FROM Impiegato WHERE matricola = '" + mat + "' AND email = '" + email + "'"`).
-**Learning:** The legacy `DBMSBoundary.getQuery()` and `DBMSBoundary.updateQuery()` methods are inherently unsafe for any queries incorporating user inputs, as they rely entirely on string concatenation and do not support parameterization.
-**Prevention:** All queries involving user input must use parameterized queries via `java.sql.PreparedStatement`. For this, `DBMSBoundary.getConnection()` was made public, allowing controllers to establish connections and safely construct parameterized queries.
+## 2024-05-18 - [Fix SQL injection in password recovery]
+**Vulnerability:** SQL Injection in `RecuperaPasswordControl.java` due to using string concatenation for SQL queries (`DBMSBoundary.getQuery`).
+**Learning:** Legacy utility methods (`getQuery`/`updateQuery`) in `DBMSBoundary` encourage SQL injection. The password recovery feature was directly interpolating user-provided inputs (`nome`, `cognome`, `matricola`, `pin`) into queries, creating a severe authentication bypass risk.
+**Prevention:** Always use `PreparedStatement` with parameterized queries instead of string concatenation. Access the connection directly using `DBMSBoundary.getConnection()`. Do not wrap the static `Connection` object in a `try-with-resources` block.
