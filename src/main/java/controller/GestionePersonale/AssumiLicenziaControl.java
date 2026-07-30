@@ -185,13 +185,25 @@ public class AssumiLicenziaControl {
 
     public void submitForm(String name, String surname, String mail, String cf, String numero, int livello, InputStream in, String matricola, boolean updatePropic) {
 
-        DBMSBoundary.updateQuery("UPDATE Impiegato SET "
-                + "cognome = '" + surname + "',"
-                + "nome = '" + name + "',"
-                + "livello = " + (livello + 1) + ","
-                + "email = '" + mail + "',"
-                + "tel = '" + numero + "',"
-                + "_104 = " + null + " where Impiegato.matricola = '" + matricola + "';"); // inserisci impiegato
+        // SECURITY FIX: Using PreparedStatement to prevent SQL injection when updating user profile
+        try {
+            // Connection is a static singleton managed by DBMSBoundary, do not close it here.
+            java.sql.Connection conn = DBMSBoundary.getConnection();
+            String sql = "UPDATE Impiegato SET cognome = ?, nome = ?, livello = ?, email = ?, tel = ?, _104 = ? WHERE matricola = ?";
+            try (java.sql.PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, surname);
+                pstmt.setString(2, name);
+                pstmt.setInt(3, livello + 1);
+                pstmt.setString(4, mail);
+                pstmt.setString(5, numero);
+                pstmt.setNull(6, java.sql.Types.VARCHAR);
+                pstmt.setString(7, matricola);
+                pstmt.executeUpdate();
+            }
+        } catch (java.sql.SQLException e) {
+            Logger.getLogger(AssumiLicenziaControl.class.getName()).log(Level.SEVERE, "Database update failed", e);
+            throw new RuntimeException("Database update failed", e);
+        }
 
         if (updatePropic) {
             DBMSBoundary.updatePropic(matricola, in);
