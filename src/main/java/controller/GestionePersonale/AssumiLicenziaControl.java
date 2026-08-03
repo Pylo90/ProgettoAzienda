@@ -4,6 +4,8 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Enumeration;
@@ -185,13 +187,25 @@ public class AssumiLicenziaControl {
 
     public void submitForm(String name, String surname, String mail, String cf, String numero, int livello, InputStream in, String matricola, boolean updatePropic) {
 
-        DBMSBoundary.updateQuery("UPDATE Impiegato SET "
-                + "cognome = '" + surname + "',"
-                + "nome = '" + name + "',"
-                + "livello = " + (livello + 1) + ","
-                + "email = '" + mail + "',"
-                + "tel = '" + numero + "',"
-                + "_104 = " + null + " where Impiegato.matricola = '" + matricola + "';"); // inserisci impiegato
+        // SECURITY FIX: Prevent SQL Injection using PreparedStatement
+        // DBMSBoundary.getConnection() returns a static singleton connection.
+        // It must not be closed, nor placed in a try-with-resources block.
+        try {
+            Connection conn = DBMSBoundary.getConnection();
+            String sql = "UPDATE Impiegato SET cognome = ?, nome = ?, livello = ?, email = ?, tel = ?, _104 = ? WHERE matricola = ?";
+            try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+                pstmt.setString(1, surname);
+                pstmt.setString(2, name);
+                pstmt.setInt(3, livello + 1);
+                pstmt.setString(4, mail);
+                pstmt.setString(5, numero);
+                pstmt.setNull(6, java.sql.Types.INTEGER);
+                pstmt.setString(7, matricola);
+                pstmt.executeUpdate();
+            }
+        } catch (SQLException ex) {
+            Logger.getLogger(AssumiLicenziaControl.class.getName()).log(Level.SEVERE, null, ex);
+        }
 
         if (updatePropic) {
             DBMSBoundary.updatePropic(matricola, in);
