@@ -68,7 +68,14 @@ public class AssumiLicenziaControl {
     public void workerSelected(ListaImpiegati LI, String matricola) {
         rs = null;
         this.LI = LI;
-        rs = DBMSBoundary.getQuery("select * from impiegato where impiegato.matricola = " + matricola + " ;");
+        try {
+            java.sql.Connection conn = DBMSBoundary.getConnection();
+            java.sql.PreparedStatement pstmt = conn.prepareStatement("select * from impiegato where impiegato.matricola = ?");
+            pstmt.setString(1, matricola);
+            rs = pstmt.executeQuery();
+        } catch (SQLException ex) {
+            Logger.getLogger(AssumiLicenziaControl.class.getName()).log(Level.SEVERE, null, ex);
+        }
         JFrame ModificaInfoImpiegato = new ModificaInfoImpiegato(this, rs);
         LI.getHomeButton().setEnabled(false);
 
@@ -160,19 +167,24 @@ public class AssumiLicenziaControl {
         //entrambi i metodi diventano campi del fantoccio
 
         MailSender.sendMail("darioromano212@gmail.com", "Password e Pin impiegato "+name+" "+surname+"", "Password: " + plainPW + "      Pin: " + PINtemporaneo+ "      Matricola: "+matricola+"");
-        DBMSBoundary.updateQuery("insert into impiegato values('"
-                + matricola + "','"
-                + surname + "','"
-                + PINtemporaneo + "','"
-                + passw + "','"
-                + name + "',"
-                + livello + ",'"
-                + mail + "','"
-                + numero + "',"
-                + null + ","
-                + null + ","
-                + 1 + ",'"
-                + cf + "');"); // inserisci impiegato
+        try {
+            // SECURITY FIX: Prevent SQL injection via PreparedStatement
+            java.sql.Connection conn = DBMSBoundary.getConnection(); // static singleton, do not close
+            try (java.sql.PreparedStatement pstmt = conn.prepareStatement("insert into impiegato values(?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, ?)")) {
+                pstmt.setString(1, matricola);
+                pstmt.setString(2, surname);
+                pstmt.setLong(3, PINtemporaneo);
+                pstmt.setString(4, passw);
+                pstmt.setString(5, name);
+                pstmt.setInt(6, livello);
+                pstmt.setString(7, mail);
+                pstmt.setString(8, numero);
+                pstmt.setString(9, cf);
+                pstmt.executeUpdate();
+            }
+        } catch (SQLException ex) {
+            Logger.getLogger(AssumiLicenziaControl.class.getName()).log(Level.SEVERE, null, ex);
+        }
         try {
             if(path!= null){
             DBMSBoundary.updatePropic(matricola, new FileInputStream(path));
@@ -185,13 +197,21 @@ public class AssumiLicenziaControl {
 
     public void submitForm(String name, String surname, String mail, String cf, String numero, int livello, InputStream in, String matricola, boolean updatePropic) {
 
-        DBMSBoundary.updateQuery("UPDATE Impiegato SET "
-                + "cognome = '" + surname + "',"
-                + "nome = '" + name + "',"
-                + "livello = " + (livello + 1) + ","
-                + "email = '" + mail + "',"
-                + "tel = '" + numero + "',"
-                + "_104 = " + null + " where Impiegato.matricola = '" + matricola + "';"); // inserisci impiegato
+        try {
+            // SECURITY FIX: Prevent SQL injection via PreparedStatement
+            java.sql.Connection conn = DBMSBoundary.getConnection(); // static singleton, do not close
+            try (java.sql.PreparedStatement pstmt = conn.prepareStatement("UPDATE Impiegato SET cognome = ?, nome = ?, livello = ?, email = ?, tel = ?, _104 = NULL where Impiegato.matricola = ?")) {
+                pstmt.setString(1, surname);
+                pstmt.setString(2, name);
+                pstmt.setInt(3, livello + 1);
+                pstmt.setString(4, mail);
+                pstmt.setString(5, numero);
+                pstmt.setString(6, matricola);
+                pstmt.executeUpdate();
+            }
+        } catch (SQLException ex) {
+            Logger.getLogger(AssumiLicenziaControl.class.getName()).log(Level.SEVERE, null, ex);
+        }
 
         if (updatePropic) {
             DBMSBoundary.updatePropic(matricola, in);
@@ -307,7 +327,14 @@ public class AssumiLicenziaControl {
     public void SelectWorker(ListaImpiegati LI, String matricola) {
         rs = null;
         this.LI = LI;
-        rs = DBMSBoundary.getQuery("select * from impiegato where impiegato.matricola = " + matricola + " ;");
+        try {
+            java.sql.Connection conn = DBMSBoundary.getConnection();
+            java.sql.PreparedStatement pstmt = conn.prepareStatement("select * from impiegato where impiegato.matricola = ?");
+            pstmt.setString(1, matricola);
+            rs = pstmt.executeQuery();
+        } catch (SQLException ex) {
+            Logger.getLogger(AssumiLicenziaControl.class.getName()).log(Level.SEVERE, null, ex);
+        }
         JFrame ProfiloPopup = new ProfiloPopup(this, rs);
         LI.getHomeButton().setEnabled(false);
         LI.getSearchField().setEditable(false);
@@ -319,7 +346,16 @@ public class AssumiLicenziaControl {
     }
 
     public void decisionTaken(String matricola) { //ha l'impiegato fantoccio
-        DBMSBoundary.updateQuery("delete from impiegato where matricola = '" + matricola + "';");       //licenzia l'impiegato
+        try {
+            // SECURITY FIX: Prevent SQL injection via PreparedStatement
+            java.sql.Connection conn = DBMSBoundary.getConnection(); // static singleton, do not close
+            try (java.sql.PreparedStatement pstmt = conn.prepareStatement("delete from impiegato where matricola = ?")) {
+                pstmt.setString(1, matricola);
+                pstmt.executeUpdate();
+            }
+        } catch (SQLException ex) {
+            Logger.getLogger(AssumiLicenziaControl.class.getName()).log(Level.SEVERE, null, ex);
+        }
         this.disposeWindow(LI);
     }
 
