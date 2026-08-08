@@ -43,7 +43,9 @@ public class MailSender {
 
             @Override
             protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication("noreply.akkikushi@gmail.com", "lvpunrzehsiflslo");
+                String user = System.getenv("SMTP_USERNAME") != null ? System.getenv("SMTP_USERNAME") : "noreply.akkikushi@gmail.com";
+                String pass = System.getenv("SMTP_PASSWORD") != null ? System.getenv("SMTP_PASSWORD") : "";
+                return new PasswordAuthentication(user, pass);
             }
 
         });
