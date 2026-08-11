@@ -1,5 +1,7 @@
 package controller.AreaPersonale;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Enumeration;
@@ -78,30 +80,41 @@ public class CambiaPasswordControl {
     public void submitForm(String vp, String np, String cp, CambiaPasswordBoundary CPB) {
         //invio modifica password
         this.CPB = CPB;
-        ResultSet pwSet;
-        pwSet = DBMSBoundary.getQuery("select psw from impiegato where matricola='" + Utente.getMatricola() + "';");
+
         try {
-            if (pwSet.next()) {
+            // SECURITY FIX: Using PreparedStatement to prevent SQL injection. Connection is a static singleton and should not be closed.
+            Connection conn = DBMSBoundary.getConnection();
+            String selectQuery = "SELECT psw FROM impiegato WHERE matricola = ?";
+            try (PreparedStatement pstmtSelect = conn.prepareStatement(selectQuery)) {
+                pstmtSelect.setString(1, Utente.getMatricola());
+                try (ResultSet pwSet = pstmtSelect.executeQuery()) {
+                    if (pwSet.next()) {
+                        String hash = pwSet.getString("psw");
 
-                String hash = pwSet.getString("psw");
+                        if (!BCrypt.checkpw(vp, hash)) {
+                            MostraErrore("Vecchia password errata");
+                            return;
+                        }
+                        if (!np.equals(cp)) {
+                            MostraErrore("Nuova password e conferma non coincidono");
+                            return;
+                        }
+                        String passw = BCrypt.hashpw(np, BCrypt.gensalt());
 
-                if (!BCrypt.checkpw(vp, hash)) {
-                    MostraErrore("Vecchia password errata");
-                    return;
+                        String updateQuery = "UPDATE impiegato SET psw = ? WHERE matricola = ?";
+                        try (PreparedStatement pstmtUpdate = conn.prepareStatement(updateQuery)) {
+                            pstmtUpdate.setString(1, passw);
+                            pstmtUpdate.setString(2, Utente.getMatricola());
+                            pstmtUpdate.executeUpdate();
+                        }
+
+                        MostraNotifica("Password cambiata correttamente");
+                    }
                 }
-                if (!np.equals(cp)) {
-                    MostraErrore("Nuova password e conferma non coincidono");
-                    return;
-                }
-                String passw = BCrypt.hashpw(np, BCrypt.gensalt());
-                DBMSBoundary.updateQuery("update impiegato set psw ='" + passw + "' where matricola='" + Utente.getMatricola() + "';");
-
-                MostraNotifica("Password cambiata correttamente");
             }
         } catch (SQLException ex) {
             ex.printStackTrace();
         }
-
     }
 
     public void MostraErrore(String messaggio) {
