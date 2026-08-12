@@ -6,3 +6,8 @@
 **Vulnerability:** A SQL Injection vulnerability existed in the `RecuperaPasswordControl.submitForm` method where user inputs (`nome`, `cognome`, `pin`, `matricola`) were directly concatenated into queries passed to `DBMSBoundary.getQuery()` and `DBMSBoundary.updateQuery()`.
 **Learning:** Legacy methods like `DBMSBoundary.getQuery()` and `DBMSBoundary.updateQuery()` are unsafe for processing user inputs as they inherently use string concatenation. A secure approach requires switching to `DBMSBoundary.getConnection()` and utilizing `PreparedStatement` with parameters.
 **Prevention:** Avoid string concatenation for SQL queries using user input. When addressing this in legacy codebases, replace the legacy methods with manual `Connection` retrieval (not closing the shared connection) and use try-with-resources on the `PreparedStatement` and `ResultSet` to ensure parameterized query safety without resource leaks.
+
+## 2023-08-12 - [SQL Injection Fix in Password Change]
+**Vulnerability:** String concatenation used in SQL UPDATE query for password change.
+**Learning:** Even internal identifier updates must use parameterized queries to avoid potential injection paths and comply with defense-in-depth.
+**Prevention:** Use `DBMSBoundary.getConnection().prepareStatement` for all new/modified SQL updates.

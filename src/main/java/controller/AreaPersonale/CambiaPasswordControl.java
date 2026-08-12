@@ -94,7 +94,14 @@ public class CambiaPasswordControl {
                     return;
                 }
                 String passw = BCrypt.hashpw(np, BCrypt.gensalt());
-                DBMSBoundary.updateQuery("update impiegato set psw ='" + passw + "' where matricola='" + Utente.getMatricola() + "';");
+
+                try (java.sql.PreparedStatement pstmt = DBMSBoundary.getConnection().prepareStatement("update impiegato set psw = ? where matricola = ?")) {
+                    pstmt.setString(1, passw);
+                    pstmt.setString(2, Utente.getMatricola());
+                    pstmt.executeUpdate();
+                } catch (java.sql.SQLException e) {
+                    e.printStackTrace();
+                }
 
                 MostraNotifica("Password cambiata correttamente");
             }
