@@ -7,6 +7,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.AbstractButton;
 import javax.swing.JFrame;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import model.DBMSBoundary;
 import model.Utente;
 import org.springframework.security.crypto.bcrypt.BCrypt;
@@ -78,9 +80,17 @@ public class CambiaPasswordControl {
     public void submitForm(String vp, String np, String cp, CambiaPasswordBoundary CPB) {
         //invio modifica password
         this.CPB = CPB;
-        ResultSet pwSet;
-        pwSet = DBMSBoundary.getQuery("select psw from impiegato where matricola='" + Utente.getMatricola() + "';");
+        ResultSet pwSet = null;
+        PreparedStatement pstm = null;
+        PreparedStatement pstm2 = null;
         try {
+            // DBMSBoundary.getConnection() returns a singleton connection. Do not close it.
+            Connection conn = DBMSBoundary.getConnection();
+            String query = "SELECT psw FROM impiegato WHERE matricola = ?";
+            pstm = conn.prepareStatement(query);
+            pstm.setString(1, Utente.getMatricola());
+            pwSet = pstm.executeQuery();
+
             if (pwSet.next()) {
 
                 String hash = pwSet.getString("psw");
@@ -94,12 +104,27 @@ public class CambiaPasswordControl {
                     return;
                 }
                 String passw = BCrypt.hashpw(np, BCrypt.gensalt());
-                DBMSBoundary.updateQuery("update impiegato set psw ='" + passw + "' where matricola='" + Utente.getMatricola() + "';");
+
+                String updateQuery = "UPDATE impiegato SET psw = ? WHERE matricola = ?";
+                pstm2 = conn.prepareStatement(updateQuery);
+                pstm2.setString(1, passw);
+                pstm2.setString(2, Utente.getMatricola());
+                pstm2.executeUpdate();
 
                 MostraNotifica("Password cambiata correttamente");
             }
         } catch (SQLException ex) {
             ex.printStackTrace();
+        } finally {
+            if (pwSet != null) {
+                try { pwSet.close(); } catch (SQLException e) { /* ignore */ }
+            }
+            if (pstm != null) {
+                try { pstm.close(); } catch (SQLException e) { /* ignore */ }
+            }
+            if (pstm2 != null) {
+                try { pstm2.close(); } catch (SQLException e) { /* ignore */ }
+            }
         }
 
     }
