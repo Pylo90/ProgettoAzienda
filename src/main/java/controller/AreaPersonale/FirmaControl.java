@@ -1,6 +1,8 @@
 package controller.AreaPersonale;
 
 import controller.GestioneCalendario.AperturaChiusuraControl;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -141,21 +143,34 @@ public class FirmaControl {
 
     public void submitBadgeIn(String nome, String cognome, String matricola) {
         //firma in entrata
-        ResultSet rs;
         if (LocalTime.now().getMinute() <= 10) {
-            rs = DBMSBoundary.getQuery(
-                    "SELECT T.livello"
-                    + "FROM impiegato I, assegnazione_turno AT, turno T"
-                    + "WHERE I.servizio_firmato is null AND I.matricola='" + matricola + "' && I.nome ='" + nome + "' && I.cognome='" + cognome + "' && I.matricola = AT.impiegato && T.id = AT.turno "
-                    + "AND T.data_ = '" + LocalDate.now().toString() + "' AND T.ora = " + LocalTime.now().getHour() + " ORDER BY T.ora ASC;");
             try {
-                if (rs.next()) {
-
-                    DBMSBoundary.updateQuery("update impiegato set servizio_firmato =" + rs.getInt(1) + " WHERE matricola = '" + matricola + "';");
-                    AperturaChiusuraControl.checkEmployees();
-                    MostraNotifica("Entrata firmato correttamente");
-                } else {
-                    MostraErrore("Non è prevista la presenza dell'impiegato in questo orario o credenziali errate");
+                // The connection is a static singleton and is intentionally not closed here
+                Connection con = DBMSBoundary.getConnection();
+                String query = "SELECT T.livello "
+                        + "FROM impiegato I, assegnazione_turno AT, turno T "
+                        + "WHERE I.servizio_firmato is null AND I.matricola=? AND I.nome=? AND I.cognome=? AND I.matricola = AT.impiegato AND T.id = AT.turno "
+                        + "AND T.data_ = ? AND T.ora = ? ORDER BY T.ora ASC;";
+                try (PreparedStatement ps = con.prepareStatement(query)) {
+                    ps.setString(1, matricola);
+                    ps.setString(2, nome);
+                    ps.setString(3, cognome);
+                    ps.setString(4, LocalDate.now().toString());
+                    ps.setInt(5, LocalTime.now().getHour());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            String updateQuery = "update impiegato set servizio_firmato = ? WHERE matricola = ?";
+                            try (PreparedStatement updatePs = con.prepareStatement(updateQuery)) {
+                                updatePs.setInt(1, rs.getInt(1));
+                                updatePs.setString(2, matricola);
+                                updatePs.executeUpdate();
+                            }
+                            AperturaChiusuraControl.checkEmployees();
+                            MostraNotifica("Entrata firmato correttamente");
+                        } else {
+                            MostraErrore("Non è prevista la presenza dell'impiegato in questo orario o credenziali errate");
+                        }
+                    }
                 }
             } catch (SQLException ex) {
                 Logger.getLogger(FirmaControl.class.getName()).log(Level.SEVERE, null, ex);
@@ -168,22 +183,34 @@ public class FirmaControl {
 
     public void submitBadgeOut(String nome, String cognome, String matricola) {
         //firma in uscita
-        ResultSet rs;
-        rs = DBMSBoundary.getQuery(
-                "SELECT T.livello"
-                + "FROM impiegato I, assegnazione_turno AT, turno T"
-                + "WHERE I.servizio_firmato is not null AND I.matricola='" + matricola + "' && I.nome ='" + nome + "' && I.cognome='" + cognome + "' && I.matricola = AT.impiegato && T.id = AT.turno "
-                + "AND T.data_ = '" + LocalDate.now().toString() + "' AND T.ora = " + LocalTime.now().getHour() + "ORDER BY T.ora ASC;"
-        );
         try {
-            if (rs.next()) {
+            // The connection is a static singleton and is intentionally not closed here
+            Connection con = DBMSBoundary.getConnection();
+            String query = "SELECT T.livello "
+                    + "FROM impiegato I, assegnazione_turno AT, turno T "
+                    + "WHERE I.servizio_firmato is not null AND I.matricola=? AND I.nome=? AND I.cognome=? AND I.matricola = AT.impiegato AND T.id = AT.turno "
+                    + "AND T.data_ = ? AND T.ora = ? ORDER BY T.ora ASC;";
+            try (PreparedStatement ps = con.prepareStatement(query)) {
+                ps.setString(1, matricola);
+                ps.setString(2, nome);
+                ps.setString(3, cognome);
+                ps.setString(4, LocalDate.now().toString());
+                ps.setInt(5, LocalTime.now().getHour());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String updateQuery = "update impiegato set servizio_firmato = ? WHERE matricola = ?";
+                        try (PreparedStatement updatePs = con.prepareStatement(updateQuery)) {
+                            updatePs.setInt(1, rs.getInt(1));
+                            updatePs.setString(2, matricola);
+                            updatePs.executeUpdate();
+                        }
+                        AperturaChiusuraControl.checkEmployees();
+                        MostraNotifica("Uscita firmato correttamente");
 
-                DBMSBoundary.updateQuery("update impiegato set servizio_firmato =" + rs.getInt(1) + " WHERE matricola = '" + matricola + "'");
-                AperturaChiusuraControl.checkEmployees();
-                MostraNotifica("Uscita firmato correttamente");
-
-            } else {
-                MostraErrore("Non è stata trovata una firma in entrata, impossibile firmare l'uscita");
+                    } else {
+                        MostraErrore("Non è stata trovata una firma in entrata, impossibile firmare l'uscita");
+                    }
+                }
             }
         } catch (SQLException ex) {
             Logger.getLogger(FirmaControl.class.getName()).log(Level.SEVERE, null, ex);
@@ -192,30 +219,43 @@ public class FirmaControl {
 
     public void submitForm(String nome, String cognome, String matricola, String motivazione) {
         //firma in ritardo
-        ResultSet rs;
-        rs = DBMSBoundary.getQuery(
-                "SELECT T.ora"
-                + "FROM impiegato I, assegnazione_turno AT, turno T"
-                + "WHERE I.servizio_firmato is null AND I.matricola='" + matricola + "' && I.nome ='" + nome + "' && I.cognome='" + cognome + "' && I.matricola = AT.impiegato && T.id = AT.turno;"
-        );
         try {
-            if (rs.next()) {
-                DBMSBoundary.updateQuery(
-                        "INSERT INTO ritardo"
-                        + "VALUES ('" + matricola
-                        + "','"
-                        + String.valueOf(Calendar.getInstance().get(Calendar.YEAR))
-                        + "-" + String.format("%02d", Calendar.getInstance().get(Calendar.MONTH) + 1)
-                        + "-" + String.format("%02d", Calendar.getInstance().get(Calendar.DAY_OF_MONTH))
-                        + "','" + rs.getString("ora")
-                        + "','" + motivazione + "';"
-                );
-                DBMSBoundary.updateQuery("update impiegato set servizio_firmato =" + rs.getInt("livello") + ";");
-                AperturaChiusuraControl.checkEmployees();
-                MostraNotifica("Ritardo firmato correttamente");
+            // The connection is a static singleton and is intentionally not closed here
+            Connection con = DBMSBoundary.getConnection();
+            String query = "SELECT T.ora, T.livello "
+                    + "FROM impiegato I, assegnazione_turno AT, turno T "
+                    + "WHERE I.servizio_firmato is null AND I.matricola=? AND I.nome=? AND I.cognome=? AND I.matricola = AT.impiegato AND T.id = AT.turno;";
+            try (PreparedStatement ps = con.prepareStatement(query)) {
+                ps.setString(1, matricola);
+                ps.setString(2, nome);
+                ps.setString(3, cognome);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        String insertQuery = "INSERT INTO ritardo VALUES (?, ?, ?, ?);";
+                        try (PreparedStatement insertPs = con.prepareStatement(insertQuery)) {
+                            insertPs.setString(1, matricola);
+                            String data = String.valueOf(Calendar.getInstance().get(Calendar.YEAR))
+                                    + "-" + String.format("%02d", Calendar.getInstance().get(Calendar.MONTH) + 1)
+                                    + "-" + String.format("%02d", Calendar.getInstance().get(Calendar.DAY_OF_MONTH));
+                            insertPs.setString(2, data);
+                            insertPs.setString(3, rs.getString("ora"));
+                            insertPs.setString(4, motivazione);
+                            insertPs.executeUpdate();
+                        }
 
-            } else {
-                MostraErrore("Credenziali errate");
+                        String updateQuery = "update impiegato set servizio_firmato = ? WHERE matricola = ?";
+                        try (PreparedStatement updatePs = con.prepareStatement(updateQuery)) {
+                            updatePs.setInt(1, rs.getInt("livello"));
+                            updatePs.setString(2, matricola);
+                            updatePs.executeUpdate();
+                        }
+                        AperturaChiusuraControl.checkEmployees();
+                        MostraNotifica("Ritardo firmato correttamente");
+
+                    } else {
+                        MostraErrore("Credenziali errate");
+                    }
+                }
             }
         } catch (SQLException ex) {
             Logger.getLogger(FirmaControl.class.getName()).log(Level.SEVERE, null, ex);
