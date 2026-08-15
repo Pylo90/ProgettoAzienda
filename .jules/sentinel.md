@@ -6,3 +6,7 @@
 **Vulnerability:** A SQL Injection vulnerability existed in the `RecuperaPasswordControl.submitForm` method where user inputs (`nome`, `cognome`, `pin`, `matricola`) were directly concatenated into queries passed to `DBMSBoundary.getQuery()` and `DBMSBoundary.updateQuery()`.
 **Learning:** Legacy methods like `DBMSBoundary.getQuery()` and `DBMSBoundary.updateQuery()` are unsafe for processing user inputs as they inherently use string concatenation. A secure approach requires switching to `DBMSBoundary.getConnection()` and utilizing `PreparedStatement` with parameters.
 **Prevention:** Avoid string concatenation for SQL queries using user input. When addressing this in legacy codebases, replace the legacy methods with manual `Connection` retrieval (not closing the shared connection) and use try-with-resources on the `PreparedStatement` and `ResultSet` to ensure parameterized query safety without resource leaks.
+## 2026-08-15 - Hardcoded email credentials in MailSender
+**Vulnerability:** Hardcoded credentials (`noreply.akkikushi@gmail.com` and its app password) were found in the `misc.MailSender` class for authenticating with the SMTP server.
+**Learning:** Hardcoding credentials in source code exposes them to anyone with read access to the repository, leading to potential abuse of the email account.
+**Prevention:** Always use environment variables (e.g., `System.getenv("MAIL_USERNAME")`) or secure secret management systems to inject sensitive credentials at runtime.
